@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mele5er - Complete Project Architecture</title>
+    <script type="module">
+      import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs";
+      mermaid.initialize({
+        startOnLoad: true,
+        theme: "default",
+        securityLevel: "loose",
+        flowchart: {
+          useMaxWidth: true,
+          htmlLabels: true,
+          curve: "basis",
+        },
+      });
+    </script>
+    <style>
+      @media print {
+        .page-break {
+          page-break-before: always;
+        }
+        body {
+          margin: 0.5in;
+        }
+      }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto",
+          "Oxygen", "Ubuntu", "Cantarell", sans-serif;
+        line-height: 1.6;
+        color: #333;
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 20px;
+        background: #fff;
+      }
+      h1 {
+        color: #2c3e50;
+        border-bottom: 3px solid #3498db;
+        padding-bottom: 10px;
+        margin-top: 30px;
+      }
+      h2 {
+        color: #2980b9;
+        margin-top: 40px;
+        border-bottom: 2px solid #ecf0f1;
+        padding-bottom: 8px;
+      }
+      .mermaid {
+        background: #f9f9f9;
+        border: 1px solid #e1e4e8;
+        border-radius: 6px;
+        padding: 20px;
+        margin: 20px 0;
+        overflow-x: auto;
+      }
+      .header {
+        text-align: center;
+        margin-bottom: 40px;
+        padding: 30px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border-radius: 10px;
+      }
+      .header h1 {
+        color: white;
+        border: none;
+        margin: 0;
+        font-size: 2.5em;
+      }
+      .toc {
+        background: #f8f9fa;
+        padding: 25px;
+        border-radius: 8px;
+        margin: 30px 0;
+      }
+      .toc h2 {
+        margin-top: 0;
+      }
+      .toc ul {
+        list-style-type: none;
+        padding-left: 0;
+      }
+      .toc li {
+        margin: 10px 0;
+      }
+      .toc a {
+        color: #3498db;
+        text-decoration: none;
+        font-weight: 500;
+      }
+      .toc a:hover {
+        text-decoration: underline;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <h1>🚀 Mele5er</h1>
+      <p style="font-size: 1.2em; margin: 10px 0">
+        Complete Project Architecture & Flow Diagrams
+      </p>
+      <p><em>Multilingual Digital Products Shop with Live Chat Support</em></p>
+    </div>
+
+    <div class="toc">
+      <h2>📑 Table of Contents</h2>
+      <ul>
+        <li><a href="#diagram1">1. System Overview Architecture</a></li>
+        <li><a href="#diagram2">2. User Roles & Access Control</a></li>
+        <li><a href="#diagram3">3. Database Schema & Relationships</a></li>
+        <li><a href="#diagram4">4. Customer Journey Flow</a></li>
+        <li><a href="#diagram5">5. Moderator/Admin Workflow</a></li>
+        <li><a href="#diagram6">6. Real-Time Chat System Flow</a></li>
+        <li><a href="#diagram7">7. Internationalization & Fallback Flow</a></li>
+        <li><a href="#diagram8">8. MySQL Lifecycle Management</a></li>
+        <li><a href="#diagram9">9. Development Phases & Dependencies</a></li>
+        <li><a href="#diagram10">10. Security & Data Flow</a></li>
+        <li>
+          <a href="#diagram11">11. File Upload & Image Management Flow</a>
+        </li>
+        <li><a href="#diagram12">12. Complete API Endpoint Map</a></li>
+      </ul>
+    </div>
+
+    <h2 id="diagram1">1. System Overview Architecture</h2>
+    <pre class="mermaid">
+graph TB
+    subgraph Client["Client Layer"]
+        PWA["Public Website<br/>React + Next.js<br/>Tailwind CSS"]
+        BO["Backoffice<br/>Admin/Moderator UI"]
+        LS["localStorage<br/>customer_token"]
+    end
+    
+    subgraph Backend["Backend Layer - Node.js"]
+        API["REST API<br/>Express/NestJS<br/>TypeScript"]
+        WS["WebSocket Layer<br/>Socket.io"]
+        AUTH["Auth Service<br/>JWT/Session"]
+        MYSQL_MGR["MySQL Lifecycle<br/>Manager"]
+        FILE["File Upload<br/>Handler"]
+    end
+    
+    subgraph Data["Data Layer"]
+        DB[("MySQL Database<br/>Started/Stopped<br/>by Backend")]
+        UPLOADS[/"Product Images<br/>File System"/]
+    end
+    
+    subgraph Env["Environment"]
+        ENV[".env<br/>DB_HOST, DB_PORT<br/>ADMIN_SEED_USERNAME<br/>ADMIN_SEED_PASSWORD"]
+    end
+    
+    PWA -->|HTTP/REST| API
+    PWA -->|WebSocket| WS
+    BO -->|HTTP/REST| API
+    BO -->|WebSocket| WS
+    PWA -.->|Store/Read| LS
+    
+    API --> AUTH
+    API --> DB
+    API --> FILE
+    WS --> DB
+    
+    MYSQL_MGR -->|Start/Stop| DB
+    FILE --> UPLOADS
+    
+    ENV -.->|Configuration| API
+    ENV -.->|Configuration| MYSQL_MGR
+    
+    style PWA fill:#4A90E2
+    style BO fill:#F5A623
+    style DB fill:#BD10E0
+    style ENV fill:#7ED321
+</pre>
+
+    <div class="page-break"></div>
+
+    <h2 id="diagram2">2. User Roles & Access Control</h2>
+    <pre class="mermaid">
+graph LR
+    subgraph Users["User Types"]
+        CUST["Customer<br/>Device-Based<br/>No Login"]
+        MOD["Moderator<br/>Username/Password"]
+        ADMIN["Admin<br/>Username/Password<br/>from .env seed"]
+    end
+    
+    subgraph Access["Access Levels"]
+        PUBLIC["Public Pages<br/>Products<br/>Categories<br/>Chat Widget"]
+        CHATS["All Chats<br/>View & Respond"]
+        PRODUCTS["Product Management<br/>CRUD<br/>Images<br/>SEO"]
+        MODS["Moderator Management<br/>Create/Edit/Pause/Delete"]
+        SEO["SEO Settings<br/>Global Config"]
+    end
+    
+    subgraph States["Moderator States"]
+        ACTIVE["Active<br/>Full Access"]
+        PAUSED["Paused<br/>Login Only<br/>No Data Access"]
+        DELETED["Deleted<br/>No Access"]
+    end
+    
+    CUST -->|Can Access| PUBLIC
+    CUST -->|Own Chats Only| CHATS
+    
+    MOD -->|If Active| ACTIVE
+    MOD -->|If Paused| PAUSED
+    
+    ACTIVE -->|Can Access| CHATS
+    
+    ADMIN -->|Can Access| CHATS
+    ADMIN -->|Can Access| PRODUCTS
+    ADMIN -->|Can Access| MODS
+    ADMIN -->|Can Access| SEO
+    
+    style CUST fill:#4A90E2
+    style MOD fill:#F5A623
+    style ADMIN fill:#D0021B
+    style PAUSED fill:#9013FE
+</pre>
+
+    <div class="page-break"></div>
+
+    <h2 id="diagram3">3. Database Schema & Relationships</h2>
+    <pre class="mermaid">
+erDiagram
+    users ||--o{ chats : "admin/moderator responds"
+    customers ||--o{ chats : "owns"
+    products ||--o{ chats : "subject of"
+    products ||--o{ product_translations : "has"
+    products ||--o{ product_images : "has"
+    products }o--o{ categories : "belongs to"
+    categories ||--o{ category_translations : "has"
+    product_images ||--o{ product_image_translations : "has alt text"
+    chats ||--o{ messages : "contains"
+    
+    users {
+        int id PK
+        string username
+        string password_hash
+        enum role
+        enum status
+        timestamp created_at
+        timestamp last_login
+    }
+    
+    customers {
+        int id PK
+        string customer_token UK
+        timestamp created_at
+        timestamp last_seen
+    }
+    
+    categories {
+        int id PK
+        boolean is_active
+        int display_order
+    }
+    
+    category_translations {
+        int id PK
+        int category_id FK
+        enum language
+        string name
+        text description
+        string slug
+        string seo_title
+        string seo_description
+    }
+    
+    products {
+        int id PK
+        decimal price
+        boolean is_active
+        timestamp created_at
+        timestamp updated_at
+    }
+    
+    product_translations {
+        int id PK
+        int product_id FK
+        enum language
+        string title
+        text description
+        text features
+        string slug
+        string seo_title
+        string seo_description
+    }
+    
+    product_categories {
+        int product_id FK
+        int category_id FK
+    }
+    
+    product_images {
+        int id PK
+        int product_id FK
+        string file_path
+        boolean is_principal
+        int display_order
+    }
+    
+    product_image_translations {
+        int id PK
+        int product_image_id FK
+        enum language
+        string alt_text
+    }
+    
+    chats {
+        int id PK
+        int customer_id FK
+        int product_id FK
+        enum type
+        enum status
+        string inferred_language
+        timestamp created_at
+        timestamp last_message_at
+    }
+    
+    messages {
+        int id PK
+        int chat_id FK
+        enum sender_type
+        int sender_user_id FK
+        text content
+        timestamp created_at
+        boolean is_read
+    }
+</pre
+    >
+
+    <div class="page-break"></div>
+
+    <h2 id="diagram4">4. Customer Journey Flow</h2>
+    <pre class="mermaid">
+flowchart TD
+    START(["Customer Visits Site"])
+    
+    START --> LANG{Select Language?}
+    LANG -->|FR Default| BROWSE
+    LANG -->|EN/AR| BROWSE["Browse Products<br/>Categories<br/>Search & Filter"]
+    
+    BROWSE --> ACTION{Customer Action?}
+    
+    ACTION -->|View Product| DETAIL["Product Detail Page<br/>Images<br/>Description<br/>Price in TND"]
+    
+    ACTION -->|General Question| GEN_CHAT
+    
+    DETAIL --> BUY{"Click<br/>'Discuss to Buy'?"}
+    
+    BUY -->|Yes| TOKEN{"Has customer_token<br/>in localStorage?"}
+    
+    TOKEN -->|No| CREATE_TOKEN["Generate Token<br/>Store in localStorage<br/>Create Customer in DB"]
+    TOKEN -->|Yes| CHECK_TOKEN["Verify Token in DB"]
+    
+    CREATE_TOKEN --> CREATE_CHAT["Create Product Chat<br/>Type: product<br/>Link to Product"]
+    CHECK_TOKEN --> CREATE_CHAT
+    
+    CREATE_CHAT --> CHAT_UI["Open Chat Interface<br/>Send/Receive Messages<br/>Real-time via Socket.io"]
+    
+    ACTION -->|Talk to Advisor| GEN_CHAT["General Chat"]
+    GEN_CHAT --> TOKEN2{Has Token?}
+    TOKEN2 -->|No| CREATE_TOKEN2["Generate Token"]
+    TOKEN2 -->|Yes| CHECK_TOKEN2["Verify Token"]
+    CREATE_TOKEN2 --> CREATE_GEN["Create General Chat<br/>Type: general"]
+    CHECK_TOKEN2 --> CREATE_GEN
+    CREATE_GEN --> CHAT_UI
+    
+    CHAT_UI --> DISCUSS["Discuss Price<br/>Payment Terms<br/>Product Details"]
+    
+    DISCUSS --> RETURN{"Customer Returns<br/>Same Device?"}
+    RETURN -->|Yes| MY_CONV["My Conversations<br/>View All Chats<br/>Continue Threads"]
+    RETURN -->|Cleared localStorage| NEW_CUST["Treated as<br/>New Customer"]
+    
+    MY_CONV --> CHAT_UI
+    NEW_CUST --> START
+    
+    style START fill:#4A90E2
+    style CHAT_UI fill:#7ED321
+    style DISCUSS fill:#F5A623
+    style CREATE_TOKEN fill:#BD10E0
+</pre>
+
+    <div class="page-break"></div>
+
+    <h2 id="diagram5">5. Moderator/Admin Workflow</h2>
+    <pre class="mermaid">
+flowchart TD
+    START(["Access Hidden URL<br/>/backoffice or /admin"])
+    
+    START --> LOGIN["Login Page<br/>Username + Password"]
+    
+    LOGIN --> AUTH{Authenticate}
+    
+    AUTH -->|Invalid| LOGIN
+    AUTH -->|Valid| ROLE{"Check Role<br/>& Status"}
+    
+    ROLE -->|Admin| ADMIN_DASH["Admin Dashboard<br/>Full Access"]
+    ROLE -->|Moderator Active| MOD_DASH["Moderator Dashboard<br/>Chat Access Only"]
+    ROLE -->|Moderator Paused| PAUSED["Paused Screen<br/>'Contact Administrator'<br/>No Data Access"]
+    
+    PAUSED --> LOGOUT(["Logout"])
+    
+    ADMIN_DASH --> A_CHATS["View All Chats<br/>Filter & Sort<br/>Respond"]
+    ADMIN_DASH --> A_PROD["Product Management<br/>CRUD Products<br/>Upload Images<br/>Set SEO per Language"]
+    ADMIN_DASH --> A_CAT["Category Management<br/>CRUD Categories<br/>Multilingual"]
+    ADMIN_DASH --> A_MODS["Moderator Management<br/>Create/Edit<br/>Pause/Activate<br/>Delete"]
+    ADMIN_DASH --> A_SEO["SEO Settings<br/>Global Config<br/>Sitemap<br/>robots.txt"]
+    
+    MOD_DASH --> M_CHATS["View All Chats<br/>No Restrictions<br/>Filter by Status/Type<br/>Respond to Any Chat"]
+    
+    A_CHATS --> CHAT_VIEW["Chat View<br/>Full History<br/>Customer Info<br/>Product Link"]
+    M_CHATS --> CHAT_VIEW
+    
+    CHAT_VIEW --> RESPOND["Send Response<br/>Real-time via Socket.io<br/>Update Chat Status"]
+    
+    RESPOND --> NOTIFY["Customer Receives<br/>Notification<br/>Message Appears"]
+    
+    A_MODS --> MOD_ACTION{Action}
+    MOD_ACTION -->|Pause| PAUSE_MOD["Set Status: Paused<br/>Next Login Shows<br/>Paused Screen"]
+    MOD_ACTION -->|Create| NEW_MOD["New Moderator<br/>Set Username/Password"]
+    
+    style ADMIN_DASH fill:#D0021B
+    style MOD_DASH fill:#F5A623
+    style PAUSED fill:#9013FE
+    style CHAT_VIEW fill:#7ED321
+</pre>
+
+    <div class="page-break"></div>
+
+    <h2 id="diagram6">6. Real-Time Chat System Flow</h2>
+    <pre class="mermaid">
+sequenceDiagram
+    participant C as Customer Browser
+    participant FE as Frontend
+    participant API as REST API
+    participant WS as Socket.io Server
+    participant DB as MySQL
+    participant MFE as Moderator Frontend
+    
+    Note over C,FE: Customer Initiates Chat
+    C->>FE: Click Discuss to Buy
+    FE->>FE: Check localStorage for customer_token
+    
+    alt No Token
+        FE->>API: POST /api/customers/identify
+        API->>DB: Create customer record
+        DB-->>API: customer_token
+        API-->>FE: Return token
+        FE->>FE: Store token in localStorage
+    end
+    
+    FE->>API: POST /api/chats with customer_token, product_id, type
+    API->>DB: Create chat record
+    DB-->>API: chat_id
+    API-->>FE: Chat created
+    
+    Note over FE,WS: Establish Real-Time Connection
+    FE->>WS: Connect Socket.io with customer_token
+    WS->>WS: Authenticate customer
+    WS->>WS: Join room chat_id
+    
+    Note over MFE,WS: Moderator Connects
+    MFE->>WS: Connect Socket.io with auth token
+    WS->>WS: Authenticate moderator
+    WS->>WS: Join room chat_id
+    
+    Note over C,MFE: Message Exchange
+    C->>FE: Type message
+    FE->>API: POST /api/chats/:id/messages
+    API->>DB: Save message
+    DB-->>API: Success
+    API->>WS: Emit new_message to room
+    WS-->>MFE: Deliver message
+    MFE->>MFE: Display message and Show notification
+    API-->>FE: Message sent
+    
+    Note over MFE,C: Moderator Responds
+    MFE->>API: POST /api/chats/:id/messages
+    API->>DB: Save message
+    DB-->>API: Success
+    API->>WS: Emit new_message to room
+    WS-->>FE: Deliver message
+    FE->>C: Display message
+    API-->>MFE: Message sent
+    
+    Note over C,FE: Customer Returns Later
+    C->>FE: Reload page
+    FE->>FE: Read customer_token from localStorage
+    FE->>API: GET /api/chats with customer_token
+    API->>DB: Fetch customer chats
+    DB-->>API: Chat list
+    API-->>FE: Return chats
+    FE->>C: Show My Conversations
+</pre
+    >
+
+    <div class="page-break"></div>
+
+    <h2 id="diagram7">7. Internationalization & Fallback Flow</h2>
+    <pre class="mermaid">
+flowchart TD
+    START(["User Selects Language"])
+    
+    START --> LANG{Language?}
+    LANG -->|FR| SET_FR["Set Language: FR"]
+    LANG -->|EN| SET_EN["Set Language: EN"]
+    LANG -->|AR| SET_AR["Set Language: AR<br/>Enable RTL Layout"]
+    
+    SET_FR --> FETCH["Fetch Product/Category<br/>from API"]
+    SET_EN --> FETCH
+    SET_AR --> FETCH
+    
+    FETCH --> CHECK{"Content Available<br/>in Selected Language?"}
+    
+    CHECK -->|Yes| DISPLAY["Display Content<br/>in Selected Language"]
+    
+    CHECK -->|No| FALLBACK["Fallback to French<br/>FR is Default"]
+    
+    FALLBACK --> DISPLAY
+    
+    DISPLAY --> SEO{SEO Metadata?}
+    
+    SEO --> META{"Meta Available<br/>in Language?"}
+    META -->|Yes| SHOW_META["Show SEO Title<br/>Meta Description<br/>Alt Text"]
+    META -->|No| SHOW_FR["Show French<br/>SEO Metadata"]
+    
+    SHOW_META --> HREFLANG["Add hreflang Tags<br/>Link Language Variants"]
+    SHOW_FR --> HREFLANG
+    
+    HREFLANG --> URL["URL Structure<br/>/fr/produits/...<br/>/en/products/..."]
+    
+    style SET_AR fill:#F5A623
+    style FALLBACK fill:#BD10E0
+    style HREFLANG fill:#7ED321
+</pre>
+
+    <div class="page-break"></div>
+
+    <h2 id="diagram8">8. MySQL Lifecycle Management</h2>
+    <pre class="mermaid">
+flowchart TD
+    START(["Backend App Starts"])
+    
+    START --> LOAD_ENV["Load .env<br/>DB_HOST, DB_PORT<br/>DB_USER, DB_PASSWORD<br/>DB_DATA_DIR, MYSQLD_PATH"]
+    
+    LOAD_ENV --> CHECK_MYSQL{"MySQL Process<br/>Running?"}
+    
+    CHECK_MYSQL -->|No| START_MYSQL["Start mysqld Process<br/>child_process.spawn<br/>Point to DB_DATA_DIR"]
+    CHECK_MYSQL -->|Yes| WAIT
+    
+    START_MYSQL --> WAIT["Wait for Connection<br/>Retry until MySQL Ready"]
+    
+    WAIT --> CONNECT{"Connection<br/>Successful?"}
+    
+    CONNECT -->|No| RETRY["Retry Connection<br/>Max Attempts"]
+    RETRY --> CONNECT
+    
+    CONNECT -->|Yes| MIGRATIONS["Run Migrations<br/>Prisma/TypeORM<br/>Apply Schema Changes"]
+    
+    MIGRATIONS --> SEED{"First Admin<br/>Exists?"}
+    
+    SEED -->|No| CREATE_ADMIN["Create Admin User<br/>Username: ADMIN_SEED_USERNAME<br/>Password: ADMIN_SEED_PASSWORD<br/>Hashed with bcrypt/argon2"]
+    SEED -->|Yes| SKIP_SEED["Skip Seeding"]
+    
+    CREATE_ADMIN --> READY["Backend Ready<br/>API & Socket.io<br/>Start Listening"]
+    SKIP_SEED --> READY
+    
+    READY --> RUNNING["App Running<br/>Serve Requests"]
+    
+    RUNNING --> SHUTDOWN{"SIGINT/SIGTERM<br/>Received?"}
+    
+    SHUTDOWN -->|Yes| CLOSE_CONN["Close DB Connections<br/>Gracefully"]
+    
+    CLOSE_CONN --> STOP_MYSQL["Send Termination Signal<br/>to mysqld Process<br/>Wait for Exit"]
+    
+    STOP_MYSQL --> DATA_PERSIST["MySQL Data Persists<br/>in DB_DATA_DIR<br/>Next Start Reuses Data"]
+    
+    DATA_PERSIST --> END(["App Stopped"])
+    
+    style START_MYSQL fill:#D0021B
+    style MIGRATIONS fill:#7ED321
+    style CREATE_ADMIN fill:#F5A623
+    style DATA_PERSIST fill:#BD10E0
+</pre>
+
+    <div class="page-break"></div>
+
+    <h2 id="diagram9">9. Development Phases & Dependencies</h2>
+    <pre class="mermaid">
+graph TD
+    P1A["Backend Init<br/>Node + TS<br/>Express/Nest<br/>ORM Setup"]
+    P1B["Frontend Init<br/>Next.js + TS<br/>Tailwind<br/>i18n Setup"]
+    P1C[".env.example<br/>Configuration"]
+    
+    P2A["Schema Definition<br/>Prisma/TypeORM"]
+    P2B["Migrations"]
+    P2C["Seeding Script"]
+    
+    P3A["DB Service Module"]
+    P3B["Start/Stop Logic"]
+    P3C["Connection Management"]
+    
+    P4A["Auth Endpoints<br/>Login/Logout"]
+    P4B["Moderator Management<br/>Admin Only"]
+    P4C["Categories & Products<br/>CRUD + Multilingual"]
+    P4D["Image Upload<br/>SEO Metadata"]
+    P4E["Customer Identity<br/>Chats & Messages"]
+    P4F["Socket.io<br/>Real-Time Layer"]
+    
+    P5A["i18n Setup<br/>Routing"]
+    P5B["Public Site<br/>Home, Products, Detail"]
+    P5C["Chat Widget<br/>Socket.io Client"]
+    P5D["Backoffice<br/>Admin/Moderator UI"]
+    
+    P6A["Head Tags<br/>Meta & Title"]
+    P6B["hreflang Tags"]
+    P6C["Sitemap Generator"]
+    P6D["Structured Data<br/>JSON-LD"]
+    
+    P7A["Input Validation<br/>zod/yup/joi"]
+    P7B["Output Sanitization"]
+    P7C["CSRF Protection"]
+    P7D["Rate Limiting"]
+    P7E["Helmet Middleware"]
+    
+    P8A["Unit Tests<br/>Business Logic"]
+    P8B["Integration Tests<br/>API Endpoints"]
+    P8C["E2E Tests<br/>Playwright/Cypress"]
+    
+    P1A --> P1C
+    P1B --> P1C
+    P1C --> P2A
+    
+    P2A --> P2B
+    P2B --> P2C
+    
+    P2C --> P3A
+    P3A --> P3B
+    P3B --> P3C
+    
+    P3C --> P4A
+    P4A --> P4B
+    P4A --> P4C
+    P4C --> P4D
+    P4A --> P4E
+    P4E --> P4F
+    
+    P4A --> P5A
+    P4C --> P5B
+    P4F --> P5C
+    P4B --> P5D
+    
+    P5B --> P6A
+    P6A --> P6B
+    P6B --> P6C
+    P6C --> P6D
+    
+    P4A --> P7A
+    P7A --> P7B
+    P7A --> P7C
+    P4A --> P7D
+    P4A --> P7E
+    
+    P3C --> P8A
+    P4F --> P8B
+    P5D --> P8C
+    
+    style P1A fill:#4A90E2
+    style P2A fill:#7ED321
+    style P3A fill:#BD10E0
+    style P4A fill:#F5A623
+    style P5A fill:#D0021B
+    style P6A fill:#50E3C2
+    style P7A fill:#9013FE
+    style P8A fill:#F8E71C
+</pre>
+
+    <div class="page-break"></div>
+
+    <h2 id="diagram10">10. Security & Data Flow</h2>
+    <pre class="mermaid">
+flowchart TB
+    USER_IN["User Input<br/>Forms<br/>Chat Messages<br/>URLs"]
+    
+    VALIDATE["Input Validation<br/>zod/yup/joi<br/>Type Checking<br/>Schema Enforcement"]
+    SANITIZE["Sanitization<br/>XSS Prevention<br/>SQL Injection Prevention"]
+    
+    AUTH_CHECK{Authenticated?}
+    ROLE_CHECK{"Role & Status?"}
+    TOKEN_VERIFY["Token Verification<br/>JWT/Session"]
+    RATE_LIMIT["Rate Limiting<br/>Login Attempts<br/>Message Frequency"]
+    
+    BIZ_LOGIC["Business Logic<br/>Fallback to FR<br/>Chat Creation<br/>Status Updates"]
+    
+    ORM["ORM Layer<br/>Prisma/TypeORM<br/>Parameterized Queries"]
+    FILE_OPS["File Operations<br/>Controlled Paths<br/>Size/Type Validation"]
+    
+    DB[("MySQL<br/>Encrypted Passwords<br/>bcrypt/argon2")]
+    FILES[/"File System<br/>Upload Directory<br/>Restricted Access"/]
+    
+    ESCAPE["Output Escaping<br/>React Auto-Escaping<br/>Prevent XSS"]
+    HEADERS["Security Headers<br/>Helmet<br/>CSRF Tokens<br/>Content-Security-Policy"]
+    RESPONSE["Response to Client<br/>Clean Data<br/>No Sensitive Info"]
+    
+    USER_IN --> VALIDATE
+    VALIDATE --> SANITIZE
+    SANITIZE --> AUTH_CHECK
+    
+    AUTH_CHECK -->|No| REJECT["401 Unauthorized"]
+    AUTH_CHECK -->|Yes| TOKEN_VERIFY
+    TOKEN_VERIFY --> RATE_LIMIT
+    RATE_LIMIT --> ROLE_CHECK
+    
+    ROLE_CHECK -->|Invalid| REJECT2["403 Forbidden"]
+    ROLE_CHECK -->|Paused| PAUSED_MSG["Return Paused Status"]
+    ROLE_CHECK -->|Valid| BIZ_LOGIC
+    
+    BIZ_LOGIC --> ORM
+    BIZ_LOGIC --> FILE_OPS
+    
+    ORM --> DB
+    FILE_OPS --> FILES
+    
+    DB --> BIZ_LOGIC
+    FILES --> BIZ_LOGIC
+    
+    BIZ_LOGIC --> ESCAPE
+    ESCAPE --> HEADERS
+    HEADERS --> RESPONSE
+    
+    style VALIDATE fill:#7ED321
+    style AUTH_CHECK fill:#F5A623
+    style DB fill:#BD10E0
+    style ESCAPE fill:#D0021B
+</pre>
+
+    <div class="page-break"></div>
+
+    <h2 id="diagram11">11. File Upload & Image Management Flow</h2>
+    <pre class="mermaid">
+flowchart TD
+    START(["Admin: Upload Product Image"])
+    
+    START --> SELECT["Select Image File"]
+    
+    SELECT --> FE_CHECK{Frontend Validation}
+    FE_CHECK -->|Invalid Size/Type| ERROR1["Show Error:<br/>'Invalid file'"]
+    FE_CHECK -->|Valid| UPLOAD["POST /api/products/:id/images<br/>multipart/form-data"]
+    
+    UPLOAD --> BE_CHECK{Backend Validation}
+    BE_CHECK -->|Invalid| ERROR2["Return 400<br/>Bad Request"]
+    BE_CHECK -->|Valid| SANITIZE["Sanitize Filename<br/>Generate Unique Name"]
+    
+    SANITIZE --> STORE["Store File:<br/>/uploads/products/:productId/<br/>:uniqueFilename"]
+    
+    STORE --> DB_SAVE["Save to product_images:<br/>- product_id<br/>- file_path<br/>- is_principal<br/>- display_order"]
+    
+    DB_SAVE --> ALT_TEXT{"Admin Adds<br/>Alt Text?"}
+    
+    ALT_TEXT -->|Yes| ALT_FORM["For Each Language:<br/>FR, EN, AR"]
+    ALT_FORM --> SAVE_ALT["Save to product_image_translations:<br/>- product_image_id<br/>- language<br/>- alt_text"]
+    
+    ALT_TEXT -->|Skip| DONE
+    SAVE_ALT --> DONE["Image Saved<br/>SEO Ready"]
+    
+    DONE --> DISPLAY["Display on Product Page:<br/>- Image with alt text<br/>- Fallback to FR if missing"]
+    
+    DISPLAY --> SEO["SEO Benefits:<br/>- Accessible<br/>- Crawlable<br/>- Better Ranking"]
+    
+    style STORE fill:#BD10E0
+    style SAVE_ALT fill:#7ED321
+    style SEO fill:#4A90E2
+</pre>
+
+    <div class="page-break"></div>
+
+    <h2 id="diagram12">12. Complete API Endpoint Map</h2>
+    <pre class="mermaid">
+graph TB
+    API_CAT["GET /api/categories<br/>List all categories<br/>with translations"]
+    API_PROD["GET /api/products<br/>List active products<br/>?lang=fr,en,ar<br/>?category_id=X"]
+    API_PROD_DET["GET /api/products/:id<br/>Product details<br/>with fallback to FR"]
+    API_CUST_ID["POST /api/customers/identify<br/>Create or verify<br/>customer_token"]
+    
+    API_CUST_CHATS["GET /api/chats<br/>List customer chats"]
+    API_CHAT_CREATE["POST /api/chats<br/>Create product/general chat"]
+    API_CHAT_MSG["GET /api/chats/:id/messages<br/>POST /api/chats/:id/messages<br/>Send/receive messages"]
+    
+    API_LOGIN["POST /api/auth/login<br/>username + password<br/>Return JWT/session"]
+    API_LOGOUT["POST /api/auth/logout<br/>Clear session"]
+    
+    API_MOD_CHATS["GET /api/admin/chats<br/>List all chats<br/>Filter & sort options"]
+    API_MOD_CHAT_DET["GET /api/admin/chats/:id<br/>Chat details"]
+    API_MOD_MSG["POST /api/admin/chats/:id/messages<br/>Moderator reply"]
+    
+    API_MODS["GET /api/moderators<br/>POST /api/moderators<br/>PATCH /api/moderators/:id<br/>DELETE /api/moderators/:id"]
+    
+    API_CAT_ADMIN["POST /api/categories<br/>PATCH /api/categories/:id<br/>DELETE /api/categories/:id"]
+    
+    API_PROD_ADMIN["POST /api/products<br/>PATCH /api/products/:id<br/>DELETE /api/products/:id"]
+    
+    API_IMG["POST /api/products/:id/images<br/>PATCH /api/product-images/:id<br/>DELETE /api/product-images/:id"]
+    
+    API_SEO["GET /api/settings/seo<br/>PATCH /api/settings/seo"]
+    
+    WS_CHAT["/chat namespace<br/>Rooms per chat_id<br/>Events: new_message<br/>message_read<br/>typing"]
+    
+    style API_LOGIN fill:#F5A623
+    style API_CUST_ID fill:#4A90E2
+    style API_MOD_CHATS fill:#7ED321
+    style API_MODS fill:#D0021B
+    style WS_CHAT fill:#BD10E0
+</pre>
+
+    <div class="page-break"></div>
+
+    <h2>Summary</h2>
+    <p>
+      This comprehensive architecture documentation covers all aspects of the
+      <strong>Mele5er</strong> project:
+    </p>
+    <ul>
+      <li>✅ System architecture with Node.js backend and React frontend</li>
+      <li>✅ User roles: device-based customers, moderators, and admin</li>
+      <li>✅ Complete database schema with 11 tables and relationships</li>
+      <li>✅ Customer journey from browsing to chat conversations</li>
+      <li>✅ Moderator/Admin workflows with access control</li>
+      <li>✅ Real-time chat system using Socket.io</li>
+      <li>✅ Multilingual support (FR/EN/AR) with fallback to French</li>
+      <li>✅ MySQL lifecycle management by backend</li>
+      <li>✅ 8 development phases with dependencies</li>
+      <li>✅ Security layers and data protection</li>
+      <li>✅ Image upload and SEO optimization</li>
+      <li>✅ Complete API endpoint mapping</li>
+    </ul>
+
+    <div
+      style="
+        margin-top: 40px;
+        padding: 20px;
+        background: #f0f0f0;
+        border-left: 4px solid #3498db;
+      "
+    >
+      <strong>📌 Project Tech Stack:</strong><br />
+      <strong>Frontend:</strong> React + Next.js + Tailwind CSS + Socket.io
+      Client<br />
+      <strong>Backend:</strong> Node.js + TypeScript + Express/NestJS +
+      Socket.io<br />
+      <strong>Database:</strong> MySQL (managed by backend)<br />
+      <strong>ORM:</strong> Prisma or TypeORM<br />
+      <strong>Languages:</strong> French (default), English, Arabic with RTL
+      support
+    </div>
+  </body>
+</html>
